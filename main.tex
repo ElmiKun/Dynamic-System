@@ -1,0 +1,285 @@
+\documentclass{article}
+\usepackage[utf8]{inputenc}
+\usepackage{geometry}
+\usepackage{datetime2}
+\usepackage{xparse}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{titling}
+
+\geometry{
+	a4paper,
+	total={170mm,257mm},
+	left=20mm,
+	top=20mm,
+}
+
+\title{Time-Domain Simulation of a DC Motor Actuator}
+\date{18 March 2025} % or \today
+
+\usepackage{fancyhdr}
+\fancypagestyle{plain}{%
+	\fancyhf{} % clear all header and footer fields
+	\fancyfoot[R]{}
+	\fancyfoot[L]{}
+	\fancyhead[L]{\includegraphics[width=2cm]{ITS_pojok.pdf}}
+	\fancyhead[R]{\DTMnow}
+}
+\makeatletter
+\def\@maketitle{%
+	\newpage
+	\null
+	\vskip 1em%
+	\begin{center}%
+		\let \footnote \thanks
+		{\LARGE \@title \par}%
+		\vskip 1em%
+	\end{center}%
+	\par
+	\vskip 1em}
+\makeatother
+
+\begin{document}
+	
+	\maketitle
+	
+	\noindent\begin{tabular}{@{}ll}
+		Author: & Muhammad Elmi \\ % ganti sesuai kebutuhan
+		Teacher: & Muhammad Qomaruz Zaman, S.T., M.T., Ph.D.\\
+		Class name: & Task Week 12
+	\end{tabular}
+	
+	\section*{Introduction}
+	
+	This assignment investigates the dynamic behaviour of a DC motor used as the wheel actuator in a mobile modular robot (MMR).  
+	The objective is to simulate the time response of the motor to a pulsed voltage input and to analyse how the electrical and mechanical parameters influence the speed of convergence of the angular velocity to its steady-state value.  
+	
+	The motor is modelled by the actuator equations provided in the course material, which relate the armature voltage to the armature current, the torque output and the back electromotive force (back-EMF).  
+	The required responses are the time histories of the motor torque, angular velocity, and back-EMF for two experiments: a positive voltage pulse of \(+5\)~V and a negative voltage pulse of \(-5\)~V, each applied for a duration of \(5\)~s.  
+	
+	\section*{DC Motor Model}
+	
+	\subsection*{Electrical dynamics}
+	
+	The electrical dynamics of the armature winding of the wheel motor are given by
+	\begin{equation}
+		\label{eq:electrical}
+		\mathcal{V}_{W} = R_a I_a + L_a \frac{d I_a}{d t} + e_a ,
+	\end{equation}
+	where \(\mathcal{V}_{W}\) is the applied armature voltage, \(I_a\) is the armature current, \(R_a\) is the armature resistance, \(L_a\) is the armature inductance, and \(e_a\) is the back-EMF voltage.  
+	
+	The back-EMF is proportional to the angular velocity of the wheel:
+	\begin{equation}
+		\label{eq:backemf}
+		e_a = K_b \omega_W ,
+	\end{equation}
+	where \(K_b\) is the back-EMF constant and \(\omega_W\) is the angular velocity of the wheel.
+	
+	\subsection*{Mechanical dynamics}
+	
+	The electromagnetic torque produced by the motor is proportional to the armature current:
+	\begin{equation}
+		\label{eq:torque}
+		\tau_W = K_t I_a ,
+	\end{equation}
+	with \(K_t\) the torque constant.  
+	
+	The wheel dynamics are represented by
+	\begin{equation}
+		\label{eq:mechanical_full}
+		J_W \dot{\omega}_W + \zeta_W \omega_W = \tau_W - r_W F_W ,
+	\end{equation}
+	where \(J_W\) is the wheel moment of inertia, \(\zeta_W\) is the viscous friction coefficient, \(r_W\) is the wheel radius, and \(F_W\) is the longitudinal contact force between the wheel and the ground.  
+	
+	In this assignment a free-running motor is considered, i.e.\ external load torque is neglected by setting \(F_W = 0\).  
+	Equation~\eqref{eq:mechanical_full} then simplifies to
+	\begin{equation}
+		\label{eq:mechanical}
+		J_W \dot{\omega}_W + \zeta_W \omega_W = \tau_W .
+	\end{equation}
+	
+	\subsection*{State-space representation}
+	
+	Using \eqref{eq:electrical}, \eqref{eq:backemf}, \eqref{eq:torque}, and \eqref{eq:mechanical}, the system can be expressed in state-space form by choosing the states as
+	\[
+	x_1 = I_a, \qquad x_2 = \omega_W .
+	\]
+	The resulting first-order differential equations are
+	\begin{align}
+		\dot{x}_1 &= \frac{1}{L_a} \left( \mathcal{V}_{W}(t) - R_a x_1 - K_b x_2 \right), \label{eq:state_current}\\
+		\dot{x}_2 &= \frac{1}{J_W} \left( K_t x_1 - \zeta_W x_2 \right). \label{eq:state_speed}
+	\end{align}
+	
+	The output quantities of interest are:
+	\begin{align}
+		\tau_W(t) &= K_t x_1(t), \\
+		\omega_W(t) &= x_2(t), \\
+		e_a(t)     &= K_b x_2(t).
+	\end{align}
+	
+	\subsection*{Physical parameters}
+	
+	The physical parameters used in the simulation are taken from the given MMR model and summarised in Table~\ref{tab:parameters}.  
+	Only the quantities that explicitly appear in the actuator model are included.
+	
+	\begin{table}[htbp]
+		\centering
+		\caption{Motor parameters used in the DC motor actuator simulation.}
+		\begin{tabular}{>{\bfseries}l c c}
+			\toprule
+			Symbol & Value & Description \\
+			\midrule
+			\(R_a\)      & \(0.7~\Omega\)          & Armature resistance \\
+			\(L_a\)      & \(1.3~\mathrm{mH}\)     & Armature inductance \\
+			\(K_b\)      & \(0.14~\mathrm{V\,s/rad}\) & Back-EMF constant \\
+			\(K_t\)      & \(0.14~\mathrm{N\,m/A}\)   & Torque constant \\
+			\(J_W\)      & \(2.9\times10^{-7}~\mathrm{kg\,m^2}\) & Wheel moment of inertia \\
+			\(\zeta_W\)  & \(0.01~\mathrm{N\,m\,s/rad}\) & Viscous friction coefficient \\
+			\(r_W\)      & \(3.75~\mathrm{cm}\)    & Wheel radius (not used for free-run) \\
+			\bottomrule
+		\end{tabular}
+		\label{tab:parameters}
+	\end{table}
+	
+	\section*{Simulation Setup}
+	
+	The system~\eqref{eq:state_current}--\eqref{eq:state_speed} is implemented in MATLAB and solved numerically using the \texttt{ode45} variable-step solver.  
+	The initial conditions correspond to a motor at rest:
+	\[
+	I_a(0) = 0~\mathrm{A}, \qquad \omega_W(0) = 0~\mathrm{rad/s}.
+	\]
+	The simulation horizon is from \(t=0\)~s to \(t=10\)~s.
+	
+	The experiment requires a pulsed armature voltage.  
+	For the positive-pulse case the input voltage is defined as
+	\begin{equation}
+		\label{eq:input_pulse}
+		\mathcal{V}_{W}(t) =
+		\begin{cases}
+			0~\mathrm{V}, & t \leq 1~\mathrm{s},\\
+			+5~\mathrm{V}, & 1 < t < 6~\mathrm{s},\\
+			0~\mathrm{V}, & t \geq 6~\mathrm{s}.
+		\end{cases}
+	\end{equation}
+	A second simulation is performed with the same pulse shape but with amplitude \(-5\)~V, i.e.\ the voltage during the active interval \(1 < t < 6\)~s is \(-5\)~V.  
+	
+	For each experiment, the time histories of the torque \(\tau_W(t)\), angular velocity \(\omega_W(t)\), and back-EMF \(e_a(t)\) are stored and plotted.  
+	An example of the simulated responses for both pulse polarities is shown in Fig.~\ref{fig:dc_motor_response}.
+	
+	\begin{figure}[tb]
+		\centering
+		% ganti nama file gambar berikut dengan file hasil plot-mu
+		\includegraphics[width=\linewidth]{graph.pdf}
+		\caption{Simulated time responses of torque, angular velocity, and back-EMF for positive and negative 5~V voltage pulses.}
+		\label{fig:dc_motor_response}
+	\end{figure}
+	
+	\section*{Results and Discussion}
+	
+	\subsection*{Steady-state analysis}
+	
+	In steady state, the derivatives in \eqref{eq:state_current}--\eqref{eq:state_speed} are zero.  
+	For a constant input voltage \(V\), the steady-state current \(I_{ss}\) and angular velocity \(\omega_{ss}\) satisfy
+	\begin{align}
+		0 &= V - R_a I_{ss} - K_b \omega_{ss}, \label{eq:ss_electrical}\\
+		0 &= K_t I_{ss} - \zeta_W \omega_{ss}. \label{eq:ss_mechanical}
+	\end{align}
+	Eliminating \(I_{ss}\) gives
+	\begin{equation}
+		\omega_{ss} = 
+		\frac{V}{\dfrac{R_a \zeta_W}{K_t} + K_b}.
+	\end{equation}
+	For \(V = +5\)~V and the parameter values in Table~\ref{tab:parameters}, this yields
+	\[
+	\omega_{ss} \approx 26.3~\mathrm{rad/s}.
+	\]
+	The corresponding steady-state current, torque and back-EMF are
+	\begin{align*}
+		I_{ss} &= \frac{\zeta_W}{K_t}\,\omega_{ss} \approx 1.88~\mathrm{A},\\
+		\tau_{ss} &= K_t I_{ss} \approx 0.26~\mathrm{N\,m},\\
+		e_{ss} &= K_b \omega_{ss} \approx 3.68~\mathrm{V}.
+	\end{align*}
+	
+	Inspection of Fig.~\ref{fig:dc_motor_response} confirms that the simulated steady-state values of torque, angular velocity, and back-EMF closely match these analytical predictions.  
+	For the negative pulse (\(V = -5\)~V), the steady-state values are identical in magnitude but with opposite sign, reflecting a reversal of the rotation direction.
+	
+	\subsection*{Time-response characteristics}
+	
+	The simulated responses show that the motor outputs transition from zero to their steady-state values almost instantaneously on the time scale of the 10~s simulation window.  
+	This behaviour can be understood by examining the electrical and mechanical time constants of the system.
+	
+	The electrical time constant of the armature circuit is
+	\[
+	\tau_e = \frac{L_a}{R_a} \approx \frac{1.3\times 10^{-3}}{0.7} \approx 1.9~\mathrm{ms}.
+	\]
+	The effective mechanical time constant (neglecting the armature inductance for an approximate estimate) is
+	\[
+	\tau_m \approx \frac{J_W R_a}{\zeta_W R_a + K_t K_b}
+	\approx 7.6 \times 10^{-6}~\mathrm{s},
+	\]
+	which is on the order of only a few microseconds.  
+	
+	Since both \(\tau_e\) and \(\tau_m\) are several orders of magnitude smaller than the 5~s pulse duration, the transient phase is completed within a very short time after the voltage step is applied.  
+	Consequently, when the outputs are plotted over 0--10~s, the curves appear almost as ideal step functions: the torque, angular velocity and back-EMF jump from zero to their steady-state levels immediately after \(t = 1\)~s and return to zero immediately after \(t = 6\)~s.  
+	If the time axis were zoomed in to a window of a few milliseconds around the switching instants, the underlying exponential transients would become visible.
+	
+	The responses for \(+5\)~V and \(-5\)~V are symmetric with respect to the horizontal axis.  
+	A positive voltage pulse produces positive current, torque and angular velocity, while a negative voltage pulse produces negative current and torque, resulting in rotation in the opposite direction and a negative back-EMF.  
+	This symmetry is expected because the governing equations are linear in the states and in the input voltage.
+	
+	\subsection*{Influence of parameters on the speed of convergence}
+	
+	From the state-space model it is possible to identify which parameters slow down the convergence of the angular velocity to steady state:
+	
+	\begin{itemize}
+		\item \textbf{Armature inductance \(L_a\).}
+		Appearing in the denominator of \eqref{eq:state_current}, the inductance resists rapid changes in armature current.  
+		A larger \(L_a\) increases the electrical time constant \(\tau_e = L_a/R_a\), causing the current and therefore the torque to rise more slowly after a voltage step.
+		
+		\item \textbf{Armature resistance \(R_a\).}
+		A higher resistance reduces the steady-state current and torque for a given input voltage.  
+		Although \(R_a\) primarily affects the steady-state gain, it also appears in the effective mechanical time constant.  
+		Increased \(R_a\) reduces the available accelerating torque and thus lengthens the time required for \(\omega_W\) to approach its steady-state value.
+		
+		\item \textbf{Wheel inertia \(J_W\).}
+		The inertia appears in the denominator of \eqref{eq:state_speed}.  
+		A larger \(J_W\) corresponds to a heavier rotor/wheel, which requires more torque to achieve the same angular acceleration.  
+		As a result, the angular velocity changes more slowly, and the settling time of the speed response increases.
+		
+		\item \textbf{Viscous friction coefficient \(\zeta_W\).}
+		Higher viscous friction increases the resistive torque proportional to speed.  
+		This not only reduces the steady-state speed but can also extend the settling time, particularly in systems where friction is comparable to the electromagnetic torque.
+		
+		\item \textbf{Back-EMF constant \(K_b\).}
+		Because \(e_a = K_b \omega_W\) and the back-EMF term subtracts from the applied voltage in \eqref{eq:electrical}, a larger \(K_b\) leads to stronger voltage feedback as the motor speeds up.  
+		This limits the armature current more aggressively during acceleration and therefore slows down the approach to steady state.
+		
+		\item \textbf{Torque constant \(K_t\).}
+		The constant \(K_t\) appears in the driving torque term of \eqref{eq:state_speed}.  
+		A smaller \(K_t\) reduces the torque produced per unit current, lowering the available acceleration and increasing the time needed for \(\omega_W\) to reach steady state.  
+		Conversely, a larger \(K_t\) yields a faster response.
+	\end{itemize}
+	
+	In the parameter set of Table~\ref{tab:parameters}, both the electrical and mechanical time constants are extremely small.  
+	Therefore, even though the above parameters theoretically influence the transient behaviour, their effect is practically invisible on the seconds-scale plots of Fig.~\ref{fig:dc_motor_response}.  
+	In a realistic robot with larger inertia, additional load torque and possibly different electrical parameters, these influences would be much more pronounced.
+	
+	\section*{Conclusion}
+	
+	A time-domain simulation of the DC motor actuator model for an MMR wheel has been performed in MATLAB using the given electrical and mechanical equations.  
+	The motor was excited by \(\pm 5\)~V voltage pulses of 5~s duration, and the resulting torque, angular velocity and back-EMF responses were obtained.  
+	
+	Analytical steady-state calculations for the positive pulse predicted a speed of approximately \(26.3~\mathrm{rad/s}\), a torque of \(0.26~\mathrm{N\,m}\), and a back-EMF of \(3.68~\mathrm{V}\).  
+	The numerical simulation results were in excellent agreement with these values, confirming the correctness of the implementation.  
+	
+	The very small electrical and mechanical time constants, arising from the given parameter set, cause the motor to reach steady state within a few milliseconds or less.  
+	Consequently, the responses appear as nearly ideal steps on a 10~s time scale.  
+	A qualitative analysis of the model shows that the armature inductance and resistance, wheel inertia, viscous friction, and the motor constants \(K_b\) and \(K_t\) are the key parameters that determine how quickly the angular velocity converges to its steady-state value.
+	
+	% Uncomment the following lines and provide a .bib file if references are needed
+	% \bibliographystyle{IEEEtran}
+	% \bibliography{references}
+	
+\end{document}
